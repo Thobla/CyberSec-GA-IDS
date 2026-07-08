@@ -1,0 +1,75 @@
+%----------------------------------------------------------------------------------------
+% PACKAGES AND DOCUMENT CONFIGURATIONS
+%----------------------------------------------------------------------------------------
+
+\documentclass[12pt]{article}
+
+% Margins
+\addtolength{\oddsidemargin}{-.5in}
+\addtolength{\evensidemargin}{-.5in}
+\addtolength{\textwidth}{1in}
+\addtolength{\topmargin}{-.5in}
+\addtolength{\textheight}{1in}
+
+% Graphics — all figures live in figures/
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{graphicx}
+\graphicspath{{figures/}}
+
+% Math
+\usepackage{amssymb}
+\usepackage{amsmath}
+
+% Other
+\usepackage{algorithmic}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{xcolor}       % colored text / hyperlink colors
+\usepackage{booktabs}     % nicer table rules (\toprule, \midrule, \bottomrule)
+\usepackage{microtype}    % improved line breaking / typography
+\usepackage{cleveref}     % smart cross-references: \cref{} instead of Fig./Eq./...
+\usepackage{enumitem}     % fine-grained control over lists (spacing, labels, indent)
+
+%----------------------------------------------------------------------------------------
+% TITLE
+%----------------------------------------------------------------------------------------
+\begin{document}
+
+\title{Your Report Title Here}
+\author{Your Name}
+\date{\today}
+\maketitle
+
+%----------------------------------------------------------------------------------------
+% TABLE OF CONTENTS  (remove \listoffigures / \listoftables if not needed)
+%----------------------------------------------------------------------------------------
+\tableofcontents
+\listoffigures
+\listoftables
+\newpage
+
+%----------------------------------------------------------------------------------------
+% SECTIONS  — each section lives in its own file under sections/
+%----------------------------------------------------------------------------------------
+\input{sections/abstract}
+
+\input{sections/plan}
+
+\input{sections/introduction}
+
+\input{sections/background}
+
+\input{sections/methodology}
+
+\input{sections/results}
+
+\input{sections/conclusion}
+
+%----------------------------------------------------------------------------------------
+% BIBLIOGRAPHY  — .bib files live in bibliography/
+%----------------------------------------------------------------------------------------
+\bibliographystyle{plain}
+\bibliography{bibliography/references}
+
+\end{document}

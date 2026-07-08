@@ -1,0 +1,124 @@
+% ============================================================
+% PLAN
+% ============================================================
+
+\section{Plan}
+\label{sec:plan}
+
+\subsection{Problem Statement}
+
+Build an anomaly-based Intrusion Detection System (IDS) that uses Genetic Algorithms (GA)
+to evolve detection rules from network traffic data. This is an approximately 83-hour upskill
+project spread across roughly 2 hours per week throughout 2026.
+
+\subsection{Technology Stack}
+
+\begin{description}[font=\normalfont\bfseries, leftmargin=4cm, labelwidth=3.5cm]
+  \item[Python 3.10+] chosen for its ecosystem of machine learning and data libraries, and
+    because the project is a research artefact rather than a production system.
+  \item[DEAP] the Distributed Evolutionary Algorithms in Python library will be used to
+    implement the GA (selection, crossover, mutation, fitness evaluation).
+  \item[scikit-learn] will provide the baseline classifier and evaluation utilities
+    (precision, recall, F1, confusion matrix).
+  \item[pandas / numpy] for dataset loading, preprocessing, and feature engineering.
+  \item[matplotlib / seaborn] for visualising feature distributions, class imbalance, and
+    GA convergence curves.
+  \item[NSL-KDD] the dataset used throughout the project
+    (\url{https://www.unb.ca/cic/datasets/nsl.html}).
+    Chosen over the original KDD Cup 99 dataset because Tavallaee et al.~\cite{tavallaee2009}
+    showed that approximately 78\,\% of KDD'99 records are duplicates, biasing evaluation
+    metrics.
+  \item[Git / GitHub] version control; the repository will be made publicly available.
+\end{description}
+
+\subsection{Literature}
+
+\begin{description}[font=\normalfont\bfseries, leftmargin=4.5cm, labelwidth=4cm]
+  \item[Axelsson~\cite{axelsson2000}]
+    \emph{Intrusion Detection Systems: A Survey and Taxonomy.}
+    Chalmers University of Technology, 2000.
+    A 30-page technical report classifying IDS along two axes---misuse vs.\ anomaly
+    detection, and host-based vs.\ network-based deployment---providing the conceptual
+    foundation for this project.
+  \item[Tavallaee et al.~\cite{tavallaee2009}]
+    \emph{A Detailed Analysis of the KDD CUP 99 Data Set.}
+    IEEE CISDA, 2009.
+    Motivates the use of NSL-KDD and provides an understanding of the features and
+    attack categories in the dataset.
+  \item[Buczak \& Guven~\cite{buczak2016}]
+    \emph{A Survey of Data Mining and Machine Learning Methods for Cyber Security
+    Intrusion Detection.}
+    IEEE Communications Surveys \& Tutorials, 2016.
+    Surveys ML approaches to IDS, including evolutionary methods, and contextualises the
+    trade-offs between interpretability and accuracy.
+  \item[Gong et al.~\cite{gong2005}]
+    \emph{A Software Implementation of a Genetic Algorithm Based Approach to Network
+    Intrusion Detection.}
+    IEEE SNPD/SAWN, 2005.
+    The primary design reference: introduces rule-based chromosome encoding and a
+    support-confidence fitness function
+    ($F = w_1 \cdot \text{support} + w_2 \cdot \text{confidence}$).
+\end{description}
+
+\subsection{Phase 1 --- Background \& Setup (\textasciitilde{}12h)}
+
+Read the literature listed above. Set up the Python environment (DEAP, scikit-learn,
+pandas, matplotlib). Download and inspect the NSL-KDD dataset. Write brief literature notes.
+
+3/12 hours spent
+
+\subsection{Phase 2 --- Data Exploration (\textasciitilde{}10h)}
+
+Load NSL-KDD (KDDTrain+, KDDTest+ splits). Understand the 41 features and 5 traffic classes
+(Normal + 4 attack families). Visualise feature distributions and class imbalance. Encode
+categorical features and normalise numerics. Document key findings.
+
+\subsection{Phase 3 --- Baseline Model (\textasciitilde{}8h)}
+
+Train a simple classifier (Decision Tree or Random Forest) on NSL-KDD. Evaluate accuracy,
+precision, recall, F1, and false positive rate. Save the model and metrics as the benchmark
+that the GA solution must match or exceed in interpretability.
+
+\subsection{Phase 4 --- GA Implementation (\textasciitilde{}30h, core phase)}
+
+Design the chromosome representation:
+\begin{itemize}
+  \item \textbf{Option A} (preferred): rule-based, where each gene encodes a threshold or
+    condition on a network feature, following the approach of Gong et al.~\cite{gong2005}.
+  \item \textbf{Option B}: binary feature selector (a mask over the 41 features fed into a
+    classifier).
+\end{itemize}
+Define the fitness function balancing detection rate against false positive rate. Implement
+the GA loop in DEAP: initialisation, tournament selection, crossover, mutation, and
+termination (generation limit or fitness plateau). Tune hyperparameters (population size,
+mutation rate, crossover rate). Log convergence curves.
+
+\subsection{Phase 5 --- Evaluation \& Tuning (\textasciitilde{}15h)}
+
+Compare GA-evolved rules against the baseline model. Run ablation studies on individual GA
+operators. Test on KDDTest+ (unseen data). Analyse false positives and missed detections.
+Consider NSGA-II for multi-objective optimisation if time permits.
+
+\subsection{Phase 6 --- Write-Up (\textasciitilde{}8h)}
+
+Complete this report (Introduction, Background, Dataset, Methodology, Results, Conclusion).
+Include convergence plots and comparison tables. Finalise the public GitHub repository with
+a README.
+
+\subsection{Hour Estimate}
+
+\begin{tabular}{lr}
+\hline
+Phase & Hours \\
+\hline
+1.\ Background \& Setup   & \textasciitilde{}12h \\
+2.\ Data Exploration       & \textasciitilde{}10h \\
+3.\ Baseline Model         & \textasciitilde{}8h  \\
+4.\ GA Implementation      & \textasciitilde{}30h \\
+5.\ Evaluation \& Tuning   & \textasciitilde{}15h \\
+6.\ Write-Up               & \textasciitilde{}8h  \\
+\hline
+\textbf{Total}             & \textbf{\textasciitilde{}83h} \\
+\hline
+\end{tabular}
+

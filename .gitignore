@@ -1,0 +1,21 @@
+# Ignore everything by default, then whitelist what matters.
+
+*
+
+# --- meta ---
+!.gitignore
+
+# --- source code (includes src/docs/) ---
+!src/
+!src/**
+
+# --- report: pdf + tex + source context, no build artifacts ---
+!report/
+!report/report.pdf
+!report/report.tex
+!report/sections/
+!report/sections/**
+!report/bibliography/
+!report/bibliography/**
+!report/figures/
+!report/figures/**

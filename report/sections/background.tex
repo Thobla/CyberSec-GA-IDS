@@ -1,0 +1,120 @@
+% ============================================================
+% BACKGROUND
+% ============================================================
+
+\section{Background}
+\label{sec:background}
+\subsection{IDS Overview}
+When considering \textit{defence in depth} is a multi-layered approact to cybersecurity. Amongst 
+these layers, you often have the detection layer. This layer is responsible for indentifying 
+likely malicious actions. This could be detecting a \textit{masquerader}
+--- someone who is masquerading as an authorized user, e.g. by stealing a
+password ---, or someone with authorization, but malicious intent. An Intrution
+Detection System (IDS) sits on this layer. 
+
+An IDS can be thought of as a \textit{'burglar alarm'}, in the way that it let's
+us know if our software has been compromised.
+An IDS detects attacks through one of two approaches (or some hybrid of these). The
+first is through \textit{Anomaly-based} detection, which tries to define what
+normal actions looks like, so it can detect actions that strays from these. The
+second is \textit{signature-based} detection, which defines what an attack may look
+like---It's signature--- and flaggs it. In this project we apply a hybrid
+approach.
+
+An IDS consists of three main parts, an \textit{audit data collection agent},
+a \textit{detector proper}, and the \textit{SSO}. The audit data collection 
+agent observes the software and collects the relevant information before handing
+it over to the detector proper. The detector proper analyses the data, which
+flags malicious logs, and then hands it over to the SSO. The SSO then acts a the
+enforcer, by removing the users access. The main part of desiging an IDS comes
+down to desigining the detector proper.
+
+The challenges of desigining an intruition detection system can be vast. We may
+for instance have problems isolating the subjects actions, thus being exposed to benign background
+traffic, or not knowing which data to log. The main challenge however, usually comes down 
+to defining the rules or actions that flags a subject as an intruder. By being
+too strict, we may deny access to non-intruders (false positives), or by not
+being strict enough, intruders will have more free reign. Also, in addition to
+the intruition detector itself, we need to consider the types of intruitions we
+are exposed to, and the environment we are working with to detect it (which
+states the software can be in)
+
+Coming back to anomaly- and signature-based detection systems, these systems can
+be further segmented into programmed and self-learning ones. Programmed systems
+requires someone to define what a normal use of the software looks like in the
+case of anomaly-based systems, and what an intrution looks like in the case of
+signature-based systems. Self-learning systems are mostly relevant for
+anomaly-detection or hybrid approaches. For anomaly-based systems they work by observing what
+normal use looks like for the system, and flagging the subject if it deviates to
+far from this. This can be done through simpler approaches such as
+\textit{descriptive statiscics} constructing distance vectors to compute
+deviations, or more advanced time-series approaches, applying techniques such as 
+neural networks, or genetic algorithms. Hybrid approaches applies this
+similarly, only that they now also take into account what actions are considered
+malicious. This however requires us to have pre-flagged intrutions to learn on.
+
+Considering the different types of intrutions, they generally come in three
+different types. You have \textit{Well known intrutions}, being intrutions that
+are well known and often common, in which a static pattern can be found. You
+have \textit{Generalizable intrutions}, which is similar to well known
+intrutions, but with a bigger variability, exploiting more general problems with
+the program. Lastly, you have \textit{Unknown intrutions}, which is usually not
+linked to a obvious flaw in the program, and the program won't really know what
+to expect.
+
+\textit{Well known intrutions} are most commonly detected throgu hsignature
+based IDS. These are usually quite simple in nature, but often have the flaw of
+not being generallizable. For this reason, they often move more towards
+Generalizable intrution class to solve this issue. \textit{Generalizable
+intrutions} are also commonly detected through programmable signature-based methods. 
+\textit{Unknown intrutions} on the other hand, are naturally more prone to
+anomaly-based ---often self-learning--- detection models, as their signarure are
+unknown.
+
+The main way to tell wether or not an IDS performs well, is to look at it's
+\textit{efficiency}. Efficiency is defined by the degree a system can classify
+intrutions while avoiding false alarms. 
+
+We have looked alot at the detection part of IDS, but there are other aspects of
+this that are important. We should for instance consider the \textit{time of
+detection}. Here, you have two types, being real time- and postponing-detection.
+Obviously, real time detection is desireable, as this can also be used to
+post-analyse as long as it has access to the logs. We also need to consider the
+\textit{source of audit data}. The two main sources are host-based security
+logs, being kernel logs, application logs, etc. and network data, being data
+read directly of the network. Lastly, it is important to look at how we handle
+the detected intrutions. We either do this passively, by notifying the propper
+authority, or actively, by handling this ourselves. There are two types of ways to
+handle this actively. Those that regains controll of the attacked system, and
+those that gains controll of the attacking system. Obviously, taking minor
+things such as law into account, the first option is usually more desireable.
+
+\subsection{Related Work}
+\label{sec:related-work}
+
+Axelsson~\cite{axelsson2000} provides a foundational taxonomy of IDS, distinguishing
+misuse-based systems (known attack signatures) from anomaly-based systems (deviations from
+normal behaviour), and host-based from network-based deployment. This taxonomy frames the
+present project, which targets anomaly-based, network-level detection.
+
+Tavallaee et al.~\cite{tavallaee2009} analysed the widely-used KDD Cup 99 dataset and
+documented critical flaws: approximately 78\% of records are duplicates, causing classifiers
+trained on it to be biased towards high-frequency attack types. They released the NSL-KDD
+dataset as a corrected version, removing duplicates and rebalancing the difficulty of training
+and test partitions. NSL-KDD is used in this project.
+
+Buczak and Guven~\cite{buczak2016} survey machine learning and data mining methods applied
+to IDS, covering decision trees, neural networks, support vector machines, and evolutionary
+approaches. Genetic algorithms are identified as capable of producing interpretable rule sets,
+which motivates their use here over black-box alternatives.
+
+Gong et al.~\cite{gong2005} present a GA-based IDS that encodes network audit rules directly
+as chromosomes and uses a support-confidence framework as the fitness function
+($F = w_1 \cdot \text{support} + w_2 \cdot \text{confidence}$, with $w_2 > w_1$ to favour
+precision). Tested on the 1998 DARPA benchmark dataset, the system achieves acceptable
+detection rates without requiring additional heuristics. The rule representation and fitness
+function from this work serve as a primary design reference for the GA implemented in this
+project.
+
+\subsection{Theoretical Background}
+\label{sec:theory}
