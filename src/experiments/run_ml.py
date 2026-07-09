@@ -35,12 +35,12 @@ def main() -> None:
 
     # ── Train ─────────────────────────────────────────────────────────────────
     log.info("Fitting MLBasedIDS …")
-    model = MLBasedIDS(random_state=42)
-    model.fit(X_train, y_train.values)
+    model = MLBasedIDS(random_state=0)
+    model.fit(X_train, y_train.values)  # type: ignore[arg-type]
 
     # ── Evaluate ──────────────────────────────────────────────────────────────
     log.info("Evaluating on test set …")
-    y_pred = model.predict(X_test)
+    y_pred = model.predict(X_test)  # type: ignore[arg-type]
     report = full_report(y_test.values, y_pred)
 
     print("\n=== ML Baseline Results (KDDTest+) ===")

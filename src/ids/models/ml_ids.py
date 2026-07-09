@@ -19,6 +19,7 @@ import numpy as np
 
 from ids.models.base import IDSBase
 
+from sklearn.ensemble import RandomForestClassifier
 
 class MLBasedIDS(IDSBase):
     """Scikit-learn classifier used as the ML baseline.
@@ -35,13 +36,12 @@ class MLBasedIDS(IDSBase):
     >>> predictions = model.predict(X_test)
     """
 
-    name = "ML Baseline"
-
-    def __init__(self, random_state: int = 42) -> None:
+    def __init__(self, random_state: int = 0) -> None:
         self.random_state = random_state
         self._model = None  # set during fit()
-
-    # ── TODO: implement fit ───────────────────────────────────────────────────
+        self.m_features = 15
+        self.n_estimators = 50
+        self.n_jobs = 6
 
     def fit(self, X: np.ndarray, y: np.ndarray) -> "MLBasedIDS":
         """Train the ML classifier.
@@ -53,10 +53,15 @@ class MLBasedIDS(IDSBase):
         - Call ``.fit(X, y)`` on it and store as ``self._model``.
         - Return ``self``.
         """
-        raise NotImplementedError(
-            "MLBasedIDS.fit() is not implemented yet. "
-            "This is your task for Phase 3."
+        self._model = RandomForestClassifier(
+            max_features=self.m_features,  # type: ignore[arg-type]
+            random_state=self.random_state,
+            n_estimators=self.n_estimators,
         )
+        print("X: ", X)
+        print("y: ", y)
+        self._model.fit(X, y)
+        return self
 
     # ── TODO: implement predict ───────────────────────────────────────────────
 
@@ -68,7 +73,6 @@ class MLBasedIDS(IDSBase):
         - Check that ``self._model`` is not None (raise RuntimeError otherwise).
         - Return ``self._model.predict(X).astype(int)``.
         """
-        raise NotImplementedError(
-            "MLBasedIDS.predict() is not implemented yet. "
-            "This is your task for Phase 3."
-        )
+        if self._model is None:
+            raise AttributeError("Model not defined")
+        return self._model.predict(X).astype(int)
