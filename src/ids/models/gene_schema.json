@@ -1,0 +1,461 @@
+{
+  "schema_version": 1,
+  "features": [
+    {
+      "name": "duration",
+      "type": "range",
+      "ranges": [
+        0,
+        65535
+      ],
+      "allowed_values": null
+    },
+    {
+      "name": "protocol_type",
+      "type": "category",
+      "ranges": [
+        0,
+        2
+      ],
+      "allowed_values": [
+        "tcp",
+        "udp",
+        "icmp"
+      ]
+    },
+    {
+      "name": "service",
+      "type": "category",
+      "ranges": [
+        0,
+        69
+      ],
+      "allowed_values": [
+        "aol",
+        "auth",
+        "bgp",
+        "courier",
+        "csnet_ns",
+        "ctf",
+        "daytime",
+        "discard",
+        "domain",
+        "domain_u",
+        "echo",
+        "eco_i",
+        "ecr_i",
+        "efs",
+        "exec",
+        "finger",
+        "ftp",
+        "ftp_data",
+        "gopher",
+        "harvest",
+        "hostnames",
+        "http",
+        "http_2784",
+        "http_443",
+        "http_8001",
+        "imap4",
+        "IRC",
+        "iso_tsap",
+        "klogin",
+        "kshell",
+        "ldap",
+        "link",
+        "login",
+        "mtp",
+        "name",
+        "netbios_dgm",
+        "netbios_ns",
+        "netbios_ssn",
+        "netstat",
+        "nnsp",
+        "nntp",
+        "ntp_u",
+        "other",
+        "pm_dump",
+        "pop_2",
+        "pop_3",
+        "printer",
+        "private",
+        "red_i",
+        "remote_job",
+        "rje",
+        "shell",
+        "smtp",
+        "sql_net",
+        "ssh",
+        "sunrpc",
+        "supdup",
+        "systat",
+        "telnet",
+        "tftp_u",
+        "tim_i",
+        "time",
+        "urh_i",
+        "urp_i",
+        "uucp",
+        "uucp_path",
+        "vmnet",
+        "whois",
+        "X11",
+        "Z39_50"
+      ]
+    },
+    {
+      "name": "flag",
+      "type": "category",
+      "ranges": [
+        0,
+        10
+      ],
+      "allowed_values": [
+        "OTH",
+        "REJ",
+        "RSTO",
+        "RSTOS0",
+        "RSTR",
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "SF",
+        "SH"
+      ]
+    },
+    {
+      "name": "src_bytes",
+      "type": "range",
+      "ranges": [
+        0,
+        2147483647
+      ],
+      "allowed_values": null
+    },
+    {
+      "name": "dst_bytes",
+      "type": "range",
+      "ranges": [
+        0,
+        2147483647
+      ],
+      "allowed_values": null
+    },
+    {
+      "name": "land",
+      "type": "range",
+      "ranges": [
+        0,
+        1
+      ],
+      "allowed_values": null
+    },
+    {
+      "name": "wrong_fragment",
+      "type": "range",
+      "ranges": [
+        0,
+        8
+      ],
+      "allowed_values": null
+    },
+    {
+      "name": "urgent",
+      "type": "range",
+      "ranges": [
+        0,
+        8
+      ],
+      "allowed_values": null
+    },
+    {
+      "name": "hot",
+      "type": "range",
+      "ranges": [
+        0,
+        128
+      ],
+      "allowed_values": null
+    },
+    {
+      "name": "num_failed_logins",
+      "type": "range",
+      "ranges": [
+        0,
+        10
+      ],
+      "allowed_values": null
+    },
+    {
+      "name": "logged_in",
+      "type": "range",
+      "ranges": [
+        0,
+        1
+      ],
+      "allowed_values": null
+    },
+    {
+      "name": "num_compromised",
+      "type": "range",
+      "ranges": [
+        0,
+        10000
+      ],
+      "allowed_values": null
+    },
+    {
+      "name": "root_shell",
+      "type": "range",
+      "ranges": [
+        0,
+        1
+      ],
+      "allowed_values": null
+    },
+    {
+      "name": "su_attempted",
+      "type": "range",
+      "ranges": [
+        0,
+        2
+      ],
+      "allowed_values": null
+    },
+    {
+      "name": "num_root",
+      "type": "range",
+      "ranges": [
+        0,
+        10000
+      ],
+      "allowed_values": null
+    },
+    {
+      "name": "num_file_creations",
+      "type": "range",
+      "ranges": [
+        0,
+        128
+      ],
+      "allowed_values": null
+    },
+    {
+      "name": "num_shells",
+      "type": "range",
+      "ranges": [
+        0,
+        10
+      ],
+      "allowed_values": null
+    },
+    {
+      "name": "num_access_files",
+      "type": "range",
+      "ranges": [
+        0,
+        16
+      ],
+      "allowed_values": null
+    },
+    {
+      "name": "num_outbound_cmds",
+      "type": "range",
+      "ranges": [
+        0,
+        0
+      ],
+      "allowed_values": null
+    },
+    {
+      "name": "is_host_login",
+      "type": "range",
+      "ranges": [
+        0,
+        1
+      ],
+      "allowed_values": null
+    },
+    {
+      "name": "is_guest_login",
+      "type": "range",
+      "ranges": [
+        0,
+        1
+      ],
+      "allowed_values": null
+    },
+    {
+      "name": "count",
+      "type": "range",
+      "ranges": [
+        0,
+        512
+      ],
+      "allowed_values": null
+    },
+    {
+      "name": "srv_count",
+      "type": "range",
+      "ranges": [
+        0,
+        512
+      ],
+      "allowed_values": null
+    },
+    {
+      "name": "serror_rate",
+      "type": "rate",
+      "ranges": [
+        0.0,
+        1.0
+      ],
+      "allowed_values": null
+    },
+    {
+      "name": "srv_serror_rate",
+      "type": "rate",
+      "ranges": [
+        0.0,
+        1.0
+      ],
+      "allowed_values": null
+    },
+    {
+      "name": "rerror_rate",
+      "type": "rate",
+      "ranges": [
+        0.0,
+        1.0
+      ],
+      "allowed_values": null
+    },
+    {
+      "name": "srv_rerror_rate",
+      "type": "rate",
+      "ranges": [
+        0.0,
+        1.0
+      ],
+      "allowed_values": null
+    },
+    {
+      "name": "same_srv_rate",
+      "type": "rate",
+      "ranges": [
+        0.0,
+        1.0
+      ],
+      "allowed_values": null
+    },
+    {
+      "name": "diff_srv_rate",
+      "type": "rate",
+      "ranges": [
+        0.0,
+        1.0
+      ],
+      "allowed_values": null
+    },
+    {
+      "name": "srv_diff_host_rate",
+      "type": "rate",
+      "ranges": [
+        0.0,
+        1.0
+      ],
+      "allowed_values": null
+    },
+    {
+      "name": "dst_host_count",
+      "type": "range",
+      "ranges": [
+        0,
+        255
+      ],
+      "allowed_values": null
+    },
+    {
+      "name": "dst_host_srv_count",
+      "type": "range",
+      "ranges": [
+        0,
+        255
+      ],
+      "allowed_values": null
+    },
+    {
+      "name": "dst_host_same_srv_rate",
+      "type": "rate",
+      "ranges": [
+        0.0,
+        1.0
+      ],
+      "allowed_values": null
+    },
+    {
+      "name": "dst_host_diff_srv_rate",
+      "type": "rate",
+      "ranges": [
+        0.0,
+        1.0
+      ],
+      "allowed_values": null
+    },
+    {
+      "name": "dst_host_same_src_port_rate",
+      "type": "rate",
+      "ranges": [
+        0.0,
+        1.0
+      ],
+      "allowed_values": null
+    },
+    {
+      "name": "dst_host_srv_diff_host_rate",
+      "type": "rate",
+      "ranges": [
+        0.0,
+        1.0
+      ],
+      "allowed_values": null
+    },
+    {
+      "name": "dst_host_serror_rate",
+      "type": "rate",
+      "ranges": [
+        0.0,
+        1.0
+      ],
+      "allowed_values": null
+    },
+    {
+      "name": "dst_host_srv_serror_rate",
+      "type": "rate",
+      "ranges": [
+        0.0,
+        1.0
+      ],
+      "allowed_values": null
+    },
+    {
+      "name": "dst_host_rerror_rate",
+      "type": "rate",
+      "ranges": [
+        0.0,
+        1.0
+      ],
+      "allowed_values": null
+    },
+    {
+      "name": "dst_host_srv_rerror_rate",
+      "type": "rate",
+      "ranges": [
+        0.0,
+        1.0
+      ],
+      "allowed_values": null
+    }
+  ]
+}

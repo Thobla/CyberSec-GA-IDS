@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from ids.models.base import IDSBase
+import json
 
 from copy import deepcopy
 
@@ -42,6 +42,7 @@ from typing import Generic, TypeVar, Any
 
 from .base import IDSBase
 
+from ..evaluation.metrics import recall, false_positive_rate
 
 T = TypeVar("T", tuple[int, int], tuple[float, float], str)
 G = TypeVar("G", bound="BaseGene[Any, Any]")
@@ -123,6 +124,80 @@ class Individual:
                 return gene
         raise Exception("Gene not found")
 
+    def classify_row(self, row) -> bool:
+        """Return True (attack) if *row* satisfies every included-feature
+        condition (conjunction of this individual's genes).
+
+        An individual with no included features (empty encoding) predicts
+        "normal" rather than "attack" — without this guard, ``all([])``
+        would vacuously evaluate to True and every empty-rule individual
+        would flag all traffic as an attack.
+        """
+        if not self.encoding:
+            return False
+        return all(gene.compare_feature(row[gene.index]) for gene in self.encoding)
+
+    def predict(self, X) -> np.ndarray:
+        """Vectorized binary predictions (0=normal, 1=attack) for a 2D X."""
+        return np.array([int(self.classify_row(row)) for row in X], dtype=int)
+
+
+class FitnessEvaluator:
+    """Scores an :class:`Individual` against a fixed (X, y) training set.
+
+    Kept separate from :class:`GAContainer` (strategy pattern) so the
+    fitness formula can be swapped/tuned/unit-tested independently of the
+    evolution loop.
+
+    fitness = detection_rate (recall) - alpha * false_positive_rate
+              - complexity_penalty * (n_included_features / n_total_features)
+
+    Parameters
+    ----------
+    X, y : training data. **Must be the raw (unscaled, unencoded) feature
+        matrix** — the same units as ``gene_schema.json`` (e.g. raw
+        ``duration`` in seconds, ``service`` as the literal string
+        ``"http"``). Passing the MinMax-scaled / label-encoded output of
+        ``ids.data.loader.preprocess()`` will silently break fitness: every
+        RangeGene/RateGene threshold would be defined in raw units while
+        the data lives in [0, 1], and CategoryGene string comparisons
+        would never match label-encoded integers.
+    alpha : float
+        Weight applied to the false-positive-rate penalty.
+    complexity_penalty : float
+        Optional weight discouraging rules with many included features
+        (parsimony / overfitting control). 0.0 disables it.
+    n_total_features : int
+        Total number of features available (for normalising the
+        complexity penalty). Defaults to the full NSL-KDD feature count.
+    """
+
+    def __init__(
+        self,
+        X: np.ndarray,
+        y: np.ndarray,
+        alpha: float = 0.3,
+        complexity_penalty: float = 0.0,
+        n_total_features: int = 41,
+    ):
+        self.X = X
+        self.y = y
+        self.alpha = alpha
+        self.complexity_penalty = complexity_penalty
+        self.n_total_features = n_total_features
+
+    def evaluate(self, individual: Individual) -> float:
+        y_pred = individual.predict(self.X)
+        detection_rate = recall(self.y, y_pred)
+        fpr = false_positive_rate(self.y, y_pred)
+        score = detection_rate - self.alpha * fpr
+        if self.complexity_penalty:
+            score -= self.complexity_penalty * (
+                len(individual.included_features) / self.n_total_features
+            )
+        return score
+
+
 class GAContainer:
     def __init__(
         self,
@@ -152,6 +227,25 @@ class GAContainer:
         self.fitness_evaluator: FitnessEvaluator | None = None
         self.best_fitness_per_gen: list[float] = []  # convergence log
 
+    def set_training_data(
+        self,
+        X: np.ndarray,
+        y: np.ndarray,
+        alpha: float = 0.3,
+        complexity_penalty: float = 0.0,
+    ) -> None:
+        """Attach the (raw-unit) training data fitness will be scored against.
+
+        Must be called before ``evolve()``. See ``FitnessEvaluator`` for the
+        raw-vs-preprocessed data requirement.
+        """
+        self.fitness_evaluator = FitnessEvaluator(
+            X,
+            y,
+            alpha=alpha,
+            complexity_penalty=complexity_penalty,
+            n_total_features=len(self.data_handler.data_list),
+        )
 
     def evolve(self):
         if self.fitness_evaluator is None:
@@ -243,6 +337,21 @@ class GAContainer:
         # generation since mutate()/crossover() only ever append.
         self.population.sort(key=self.compute_fitness, reverse=True)
         self.population = self.population[: self.population_size]
+
+    def compute_fitness(self, individual: Individual) -> float:
+        """Fitness of *individual*, memoized on the instance.
+
+        Survivors carry over the same ``Individual`` object across
+        generations (``prune_population`` only slices, it never copies), so
+        caching here avoids re-scoring unchanged individuals every
+        generation. The cache is invalidated automatically whenever the
+        individual's encoding is mutated (see ``Individual.add_random_feature``,
+        ``Individual.remove_random_feature``, and the direct-gene-mutation
+        branch in ``mutate()``).
+        """
+        if individual._fitness is None:
+            individual._fitness = self.fitness_evaluator.evaluate(individual)
+        return individual._fitness
 
     def initialize_population(self) -> None:
         for _ in range(self.population_size):
@@ -418,29 +527,115 @@ class CategoryGene(BaseGene[str, "CategoryGene"]):
         return feature_value == self.gene
 
 
+@dataclass(frozen=True)
+class GAHyperparameters:
+    """Bundles the GA/fitness knobs shared by every single-rule GA run.
+
+    Both ``GABasedIDS`` (one rule) and ``SequentialCoveringGAIDS`` (a rule
+    set built by repeated single-rule runs) configure their per-round
+    ``GAContainer`` identically via this object and ``_evolve_rule`` — this
+    keeps the "how do I evolve one rule" logic in exactly one place.
+    """
+
+    population_size: int = 100
+    n_generations: int = 50
+    mutations_per_gen: int = 100
+    crossovers_per_gen: int = 20
+    feat_initial_inclusion_rate: float = 0.5
+    mutation_inclusion_rate: float = 0.2
+    mutation_exclusion_rate: float = 0.3
+    fitness_alpha: float = 0.3
+    fitness_complexity_penalty: float = 0.0
+
+
+def _evolve_rule(
+    X: np.ndarray,
+    y: np.ndarray,
+    hyperparams: GAHyperparameters,
+    seed: int,
+) -> tuple[Individual, float, list[float]]:
+    """Run one GA evolution and return its best rule (single signature).
+
+    X must be the raw (unscaled, unencoded) feature matrix — see
+    ``FitnessEvaluator`` docstring for why. Categorical columns must still
+    contain their original string values (e.g. ``"tcp"``).
+
+    Returns
+    -------
+    (best_individual, best_fitness, best_fitness_per_gen)
+    """
+    container = GAContainer(
+        population_size=hyperparams.population_size,
+        max_gen=hyperparams.n_generations,
+        mutations_per_gen=hyperparams.mutations_per_gen,
+        crossovers_per_gen=hyperparams.crossovers_per_gen,
+        feat_initial_inclution_rate=hyperparams.feat_initial_inclusion_rate,
+        mutation_inclution_rate=hyperparams.mutation_inclusion_rate,
+        mutation_exclution_rate=hyperparams.mutation_exclusion_rate,
+    )
+    container.random.seed(seed)
+    container.set_training_data(
+        X,
+        y,
+        alpha=hyperparams.fitness_alpha,
+        complexity_penalty=hyperparams.fitness_complexity_penalty,
+    )
+    container.initialize_population()
+    container.evolve()
+
+    best = max(container.population, key=container.compute_fitness)
+    best_fitness = container.compute_fitness(best)
+    return best, best_fitness, container.best_fitness_per_gen
+
 
 class GABasedIDS(IDSBase):
     """Genetic algorithm intrusion detector.
 
+    Chromosome representation: each individual is a variable-length
+    conjunction of threshold/category conditions (one gene per included
+    feature — see ``Individual``/``BaseGene``). A connection is flagged as
+    an attack if it satisfies every included-feature condition.
+
+    Selection/replacement is elitist truncation, not tournament selection:
+    each generation, ``mutations_per_gen`` mutated children and
+    ``crossovers_per_gen`` crossed-over children are appended to the
+    population, then ``prune_population()`` sorts by fitness (descending)
+    and truncates back down to ``population_size``.
+
     Parameters
     ----------
     population_size : int
-        Number of individuals per generation.
+        Number of individuals kept after each generation's pruning step.
     n_generations : int
-        Maximum number of generations to run.
-    crossover_rate : float
-        Probability of crossover between two individuals (cx_pb in DEAP).
-    mutation_rate : float
-        Per-gene probability of mutation (mut_pb / ind_pb in DEAP).
-    tournament_size : int
-        Number of individuals competing in each tournament selection.
+        Number of generations to run.
+    mutations_per_gen : int
+        Number of mutated children produced each generation.
+    crossovers_per_gen : int
+        Number of crossed-over children produced each generation.
+    feat_initial_inclusion_rate : float
+        Probability that a given feature is included when randomly
+        initializing the starting population.
+    mutation_inclusion_rate : float
+        Probability that a mutation event adds a random currently-excluded
+        feature (vs. removing a feature or randomizing an existing gene).
+    mutation_exclusion_rate : float
+        Probability that a mutation event removes a random currently-
+        included feature. The remaining probability mass
+        (``1 - mutation_inclusion_rate - mutation_exclusion_rate``)
+        randomizes one existing gene's threshold/category in place.
+    fitness_alpha : float
+        Weight on the false-positive-rate penalty in the fitness function
+        (see ``FitnessEvaluator``).
+    fitness_complexity_penalty : float
+        Optional weight discouraging rules with many included features.
+        0.0 disables it.
     random_state : int
-        Seed for the DEAP random number generator.
+        Seed for the internal ``random.Random`` instance.
 
     Example
     -------
     >>> model = GABasedIDS(population_size=200, n_generations=50)
-    >>> model.fit(X_train, y_train)
+    >>> model.fit(X_train, y_train)  # X_train must be RAW (unscaled) features
     >>> predictions = model.predict(X_test)
     """
 
@@ -450,66 +645,261 @@ class GABasedIDS(IDSBase):
         self,
         population_size: int = 100,
         n_generations: int = 50,
-        crossover_rate: float = 0.8,
-        mutation_rate: float = 0.1,
-        tournament_size: int = 3,
-        random_state: int = 42,
+        mutations_per_gen: int = 100,
+        crossovers_per_gen: int = 20,
+        feat_initial_inclusion_rate: float = 0.5,
+        mutation_inclusion_rate: float = 0.2,
+        mutation_exclusion_rate: float = 0.3,
+        fitness_alpha: float = 0.3,
+        fitness_complexity_penalty: float = 0.0,
+        random_state: int = 0,
     ) -> None:
         self.population_size = population_size
         self.n_generations = n_generations
-        self.crossover_rate = crossover_rate
-        self.mutation_rate = mutation_rate
-        self.tournament_size = tournament_size
+        self.mutations_per_gen = mutations_per_gen
+        self.crossovers_per_gen = crossovers_per_gen
+        self.feat_initial_inclusion_rate = feat_initial_inclusion_rate
+        self.mutation_inclusion_rate = mutation_inclusion_rate
+        self.mutation_exclusion_rate = mutation_exclusion_rate
+        self.fitness_alpha = fitness_alpha
+        self.fitness_complexity_penalty = fitness_complexity_penalty
         self.random_state = random_state
 
-        self._best_individual = None  # set during fit()
-        self.logbook = None           # store DEAP logbook for convergence plots
+        self._best_individual: Individual | None = None  # set during fit()
+        self.logbook: list[float] | None = None  # best fitness per generation
 
-    # ── TODO: implement fit ───────────────────────────────────────────────────
+    def _hyperparams(self) -> "GAHyperparameters":
+        return GAHyperparameters(
+            population_size=self.population_size,
+            n_generations=self.n_generations,
+            mutations_per_gen=self.mutations_per_gen,
+            crossovers_per_gen=self.crossovers_per_gen,
+            feat_initial_inclusion_rate=self.feat_initial_inclusion_rate,
+            mutation_inclusion_rate=self.mutation_inclusion_rate,
+            mutation_exclusion_rate=self.mutation_exclusion_rate,
+            fitness_alpha=self.fitness_alpha,
+            fitness_complexity_penalty=self.fitness_complexity_penalty,
+        )
 
     def fit(self, X: np.ndarray, y: np.ndarray) -> "GABasedIDS":
-        """Evolve the GA on training data.
+        """Evolve a single rule (one signature) on training data.
 
-        Hints
-        -----
-        1. Set up DEAP creator (FitnessMax / Individual).
-        2. Register operators in a Toolbox (mate, mutate, select, evaluate).
-        3. Define your fitness function — a good start is weighted F1 or
-           (detection_rate - alpha * false_positive_rate).
-        4. Run the main GA loop (e.g. algorithms.eaSimple or a custom loop).
-        5. Store the best individual as ``self._best_individual``.
-        6. Store the DEAP logbook as ``self.logbook`` for plotting later.
-        7. Return ``self``.
+        X must be the raw (unscaled, unencoded) feature matrix — see
+        ``FitnessEvaluator`` docstring for why. Categorical columns must
+        still contain their original string values (e.g. ``"tcp"``).
         """
-        raise NotImplementedError(
-            "GABasedIDS.fit() is not implemented yet. "
-            "This is your task for Phase 4."
+        self._best_individual, _fitness, self.logbook = _evolve_rule(
+            X, y, self._hyperparams(), seed=self.random_state
         )
-
-    # ── TODO: implement predict ───────────────────────────────────────────────
+        return self
 
     def predict(self, X: np.ndarray) -> np.ndarray:
-        """Apply the best evolved individual to classify X.
-
-        Hints
-        -----
-        - Check ``self._best_individual`` is not None.
-        - Decode the individual (threshold rules or feature mask) and
-          return binary predictions as a numpy array of ints.
-        """
-        raise NotImplementedError(
-            "GABasedIDS.predict() is not implemented yet. "
-            "This is your task for Phase 4."
-        )
-
-    # ── Optional helper ───────────────────────────────────────────────────────
+        """Apply the best evolved individual to classify X (raw units, see fit())."""
+        if self._best_individual is None:
+            raise RuntimeError("Call fit() before predict()")
+        return self._best_individual.predict(X)
 
     def convergence_curve(self) -> list[float]:
-        """Return per-generation best fitness values (from ``self.logbook``).
+        """Return per-generation best fitness values recorded during fit()."""
+        if self.logbook is None:
+            raise RuntimeError("Call fit() before convergence_curve()")
+        return self.logbook
 
-        Useful for plotting.  Implement once you have a logbook.
-        """
-        raise NotImplementedError(
-            "convergence_curve() is not implemented yet. "
-            "Implement after fit() is working."
+
+class SequentialCoveringGAIDS(IDSBase):
+    """GA-based IDS that evolves a *set* of rules via sequential covering.
+
+    ``GABasedIDS`` only ever keeps a single evolved rule (signature), so the
+    final detector can only recognise attacks that look like that one rule
+    (empirically ``logged_in == 0`` on NSL-KDD). This class instead runs the
+    separate-and-conquer / sequential-covering strategy used by classic
+    rule-based GA-IDS literature:
+
+    1. Evolve a rule on the full training set.
+    2. Remove the attack rows that rule *correctly* flags from further
+       consideration (they are already "covered" and don't need a new
+       rule). Normal rows are **never** removed — every future rule is
+       still scored against the full set of normal traffic, so later,
+       more specialised rules are not rewarded for ignoring false
+       positives on connections earlier rules already handled correctly.
+    3. Evolve a new rule on the remaining (uncovered attacks + all
+       normals) data, targeting whatever attack types the first rule
+       missed (e.g. a less common attack category).
+    4. Repeat until ``max_rules`` is reached, no attack rows remain
+       uncovered, or a candidate rule fails to *improve the whole rule
+       set's* fitness on the FULL data (see below), guaranteeing
+       termination and preventing useless/harmful rules from being kept.
+
+    At prediction time, a connection is flagged as an attack if it
+    matches **any** rule in the learned rule set (logical OR).
+
+    Why a per-round "new coverage" check is not enough
+    ----------------------------------------------------
+    A naive acceptance rule ("keep the candidate rule if it correctly
+    flags at least one previously-uncovered attack row") is unsound here:
+    once round 1 uses a binary feature such as ``logged_in == 0`` to
+    cover its rules, *every remaining attack row trivially has
+    ``logged_in == 1``* (otherwise round 1 would already have covered
+    it). The GA can then "discover" ``logged_in == 1`` as a
+    round-2 rule — it perfectly covers 100% of the remaining attacks by
+    construction, yet it is really just the logical complement of round
+    1's condition, and ORing it in makes the two rules jointly match
+    almost every connection (empirically confirmed: round-1/round-2 rule
+    predictions on NSL-KDD overlapped on 0 rows and covered all but 13 of
+    25,192 rows — i.e. the ensemble degenerated into "always predict
+    attack", collapsing FPR to ~100%).
+
+    To prevent this, a candidate rule is only accepted if adding it to
+    the rule set actually **improves the ensemble's own
+    detection_rate - alpha * fpr score on the full dataset**
+    (by more than ``min_fitness_gain``) — not just its own isolated,
+    round-local fitness. This directly penalises the FPR blow-up above
+    and rejects rules that are only "useful" because they were evaluated
+    on a training subset that no longer contains the connections they'd
+    misclassify.
+
+    Parameters
+    ----------
+    max_rules : int
+        Maximum number of rules (signatures) to extract.
+    min_fitness_gain : float
+        Minimum increase in the *ensemble's* full-dataset fitness
+        (``detection_rate - fitness_alpha * fpr``) a candidate rule must
+        provide to be accepted into the rule set. Guards against
+        accepting rules that duplicate earlier signatures, add no new
+        true positives, or (as above) only look good on the shrinking
+        per-round training subset while hurting overall FPR.
+    (all other parameters mirror ``GABasedIDS`` and configure every
+    per-rule GA run identically)
+
+    Example
+    -------
+    >>> model = SequentialCoveringGAIDS(max_rules=5)
+    >>> model.fit(X_train, y_train)  # X_train must be RAW (unscaled) features
+    >>> predictions = model.predict(X_test)
+    >>> model.rules_  # evolved Individual objects, one per signature
+    """
+
+    name = "GA Sequential-Covering IDS"
+
+    def __init__(
+        self,
+        max_rules: int = 5,
+        min_fitness_gain: float = 0.01,
+        population_size: int = 100,
+        n_generations: int = 50,
+        mutations_per_gen: int = 100,
+        crossovers_per_gen: int = 20,
+        feat_initial_inclusion_rate: float = 0.15,
+        mutation_inclusion_rate: float = 0.2,
+        mutation_exclusion_rate: float = 0.3,
+        fitness_alpha: float = 0.3,
+        fitness_complexity_penalty: float = 0.0,
+        random_state: int = 0,
+    ) -> None:
+        self.max_rules = max_rules
+        self.min_fitness_gain = min_fitness_gain
+        self.population_size = population_size
+        self.n_generations = n_generations
+        self.mutations_per_gen = mutations_per_gen
+        self.crossovers_per_gen = crossovers_per_gen
+        self.feat_initial_inclusion_rate = feat_initial_inclusion_rate
+        self.mutation_inclusion_rate = mutation_inclusion_rate
+        self.mutation_exclusion_rate = mutation_exclusion_rate
+        self.fitness_alpha = fitness_alpha
+        self.fitness_complexity_penalty = fitness_complexity_penalty
+        self.random_state = random_state
+
+        self.rules_: list[Individual] = []  # one per accepted signature
+        self.rule_fitness_: list[float] = []  # rule's own-round fitness
+        self.ensemble_fitness_: list[float] = []  # full-set score after each accepted rule
+        self.logbooks_: list[list[float]] = []  # per-rule convergence curves
+
+    def _hyperparams(self) -> "GAHyperparameters":
+        return GAHyperparameters(
+            population_size=self.population_size,
+            n_generations=self.n_generations,
+            mutations_per_gen=self.mutations_per_gen,
+            crossovers_per_gen=self.crossovers_per_gen,
+            feat_initial_inclusion_rate=self.feat_initial_inclusion_rate,
+            mutation_inclusion_rate=self.mutation_inclusion_rate,
+            mutation_exclusion_rate=self.mutation_exclusion_rate,
+            fitness_alpha=self.fitness_alpha,
+            fitness_complexity_penalty=self.fitness_complexity_penalty,
         )
+
+    def _ensemble_score(self, preds: np.ndarray, y: np.ndarray) -> float:
+        """detection_rate - fitness_alpha * fpr of the whole rule set so far."""
+        return recall(y, preds) - self.fitness_alpha * false_positive_rate(y, preds)
+
+    def fit(self, X: np.ndarray, y: np.ndarray) -> "SequentialCoveringGAIDS":
+        """Extract a rule set via sequential covering.
+
+        X must be the raw (unscaled, unencoded) feature matrix, same
+        contract as ``GABasedIDS.fit``.
+        """
+        y = np.asarray(y)
+        hyperparams = self._hyperparams()
+        self.rules_ = []
+        self.rule_fitness_ = []
+        self.ensemble_fitness_ = []
+        self.logbooks_ = []
+
+        covered = np.zeros(len(y), dtype=bool)  # attack rows already explained
+        ensemble_preds = np.zeros(len(y), dtype=int)
+        ensemble_score = self._ensemble_score(ensemble_preds, y)  # 0.0 for empty rule set
+
+        for round_idx in range(self.max_rules):
+            uncovered = ~covered  # keeps all normals + not-yet-covered attacks
+            if not np.any(y[uncovered] == 1):
+                break  # every attack row is already covered
+
+            rule, fitness, logbook = _evolve_rule(
+                X[uncovered],
+                y[uncovered],
+                hyperparams,
+                seed=self.random_state + round_idx,
+            )
+
+            rule_preds = rule.predict(X)
+            candidate_preds = ensemble_preds | rule_preds
+            candidate_score = self._ensemble_score(candidate_preds, y)
+
+            if candidate_score - ensemble_score < self.min_fitness_gain:
+                # Candidate does not improve the FULL rule set's own
+                # detection/FPR trade-off enough to be worth keeping —
+                # see class docstring for why a round-local coverage
+                # check alone is not a sufficient acceptance criterion.
+                break
+
+            self.rules_.append(rule)
+            self.rule_fitness_.append(fitness)
+            self.ensemble_fitness_.append(candidate_score)
+            self.logbooks_.append(logbook)
+
+            covered |= (rule_preds == 1) & (y == 1)
+            ensemble_preds = candidate_preds
+            ensemble_score = candidate_score
+
+        if not self.rules_:
+            raise RuntimeError(
+                "Sequential covering failed to evolve any usable rule. "
+                "Try increasing n_generations/population_size or lowering "
+                "min_fitness_gain."
+            )
+        return self
+
+    def predict(self, X: np.ndarray) -> np.ndarray:
+        """Flag a connection as an attack if it matches ANY learned rule."""
+        if not self.rules_:
+            raise RuntimeError("Call fit() before predict()")
+        preds = np.zeros(len(X), dtype=int)
+        for rule in self.rules_:
+            preds = preds | rule.predict(X)
+        return preds
+
+    def convergence_curve(self) -> list[list[float]]:
+        """Return each rule's per-generation best-fitness curve, in order."""
+        if not self.logbooks_:
+            raise RuntimeError("Call fit() before convergence_curve()")
+        return self.logbooks_

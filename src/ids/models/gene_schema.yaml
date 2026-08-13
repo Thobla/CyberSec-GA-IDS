@@ -1,0 +1,239 @@
+schema_version: 1
+wildcard_value: -1
+notes:
+  - "wildcard_value applies only where allow_wildcard=true"
+  - "default gene_slots=1 per feature (you can override per feature)"
+
+features:
+  - name: duration
+    type: integer
+    gene_slots: 1
+    allow_wildcard: true
+
+  - name: protocol_type
+    type: categorical
+    gene_slots: 1
+    encoding: index
+    allowed_values: [tcp, udp, icmp]
+    allow_wildcard: true
+
+  - name: service
+    type: categorical
+    gene_slots: 1
+    encoding: index
+    allowed_values_ref: "ids.data.features.SERVICES"
+    allow_wildcard: true
+
+  - name: flag
+    type: categorical
+    gene_slots: 1
+    encoding: index
+    allowed_values_ref: "ids.data.features.FLAGS"
+    allow_wildcard: true
+
+  - name: src_bytes
+    type: integer
+    gene_slots: 1
+    allow_wildcard: true
+
+  - name: dst_bytes
+    type: integer
+    gene_slots: 1
+    allow_wildcard: true
+
+  - name: land
+    type: binary
+    gene_slots: 1
+    allowed_values: [0, 1]
+    allow_wildcard: true
+
+  - name: wrong_fragment
+    type: integer
+    gene_slots: 1
+    allow_wildcard: true
+
+  - name: urgent
+    type: integer
+    gene_slots: 1
+    allow_wildcard: true
+
+  - name: hot
+    type: integer
+    gene_slots: 1
+    allow_wildcard: true
+
+  - name: num_failed_logins
+    type: integer
+    gene_slots: 1
+    allow_wildcard: true
+
+  - name: logged_in
+    type: binary
+    gene_slots: 1
+    allowed_values: [0, 1]
+    allow_wildcard: true
+
+  - name: num_compromised
+    type: integer
+    gene_slots: 1
+    allow_wildcard: true
+
+  - name: root_shell
+    type: binary
+    gene_slots: 1
+    allowed_values: [0, 1]
+    allow_wildcard: true
+
+  - name: su_attempted
+    type: integer
+    gene_slots: 1
+    known_values: [0, 1, 2]
+    allow_wildcard: true
+
+  - name: num_root
+    type: integer
+    gene_slots: 1
+    allow_wildcard: true
+
+  - name: num_file_creations
+    type: integer
+    gene_slots: 1
+    allow_wildcard: true
+
+  - name: num_shells
+    type: integer
+    gene_slots: 1
+    allow_wildcard: true
+
+  - name: num_access_files
+    type: integer
+    gene_slots: 1
+    allow_wildcard: true
+
+  - name: num_outbound_cmds
+    type: integer
+    gene_slots: 1
+    known_constant: 0
+    allow_wildcard: true
+
+  - name: is_host_login
+    type: binary
+    gene_slots: 1
+    allowed_values: [0, 1]
+    allow_wildcard: true
+
+  - name: is_guest_login
+    type: binary
+    gene_slots: 1
+    allowed_values: [0, 1]
+    allow_wildcard: true
+
+  - name: count
+    type: integer
+    gene_slots: 1
+    allow_wildcard: true
+
+  - name: srv_count
+    type: integer
+    gene_slots: 1
+    allow_wildcard: true
+
+  - name: serror_rate
+    type: rate
+    range: [0.0, 1.0]
+    gene_slots: 1
+    allow_wildcard: true
+
+  - name: srv_serror_rate
+    type: rate
+    range: [0.0, 1.0]
+    gene_slots: 1
+    allow_wildcard: true
+
+  - name: rerror_rate
+    type: rate
+    range: [0.0, 1.0]
+    gene_slots: 1
+    allow_wildcard: true
+
+  - name: srv_rerror_rate
+    type: rate
+    range: [0.0, 1.0]
+    gene_slots: 1
+    allow_wildcard: true
+
+  - name: same_srv_rate
+    type: rate
+    range: [0.0, 1.0]
+    gene_slots: 1
+    allow_wildcard: true
+
+  - name: diff_srv_rate
+    type: rate
+    range: [0.0, 1.0]
+    gene_slots: 1
+    allow_wildcard: true
+
+  - name: srv_diff_host_rate
+    type: rate
+    range: [0.0, 1.0]
+    gene_slots: 1
+    allow_wildcard: true
+
+  - name: dst_host_count
+    type: integer
+    gene_slots: 1
+    allow_wildcard: true
+
+  - name: dst_host_srv_count
+    type: integer
+    gene_slots: 1
+    allow_wildcard: true
+
+  - name: dst_host_same_srv_rate
+    type: rate
+    range: [0.0, 1.0]
+    gene_slots: 1
+    allow_wildcard: true
+
+  - name: dst_host_diff_srv_rate
+    type: rate
+    range: [0.0, 1.0]
+    gene_slots: 1
+    allow_wildcard: true
+
+  - name: dst_host_same_src_port_rate
+    type: rate
+    range: [0.0, 1.0]
+    gene_slots: 1
+    allow_wildcard: true
+
+  - name: dst_host_srv_diff_host_rate
+    type: rate
+    range: [0.0, 1.0]
+    gene_slots: 1
+    allow_wildcard: true
+
+  - name: dst_host_serror_rate
+    type: rate
+    range: [0.0, 1.0]
+    gene_slots: 1
+    allow_wildcard: true
+
+  - name: dst_host_srv_serror_rate
+    type: rate
+    range: [0.0, 1.0]
+    gene_slots: 1
+    allow_wildcard: true
+
+  - name: dst_host_rerror_rate
+    type: rate
+    range: [0.0, 1.0]
+    gene_slots: 1
+    allow_wildcard: true
+
+  - name: dst_host_srv_rerror_rate
+    type: rate
+    range: [0.0, 1.0]
+    gene_slots: 1
+    allow_wildcard: true
