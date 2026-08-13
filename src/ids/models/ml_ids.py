@@ -21,6 +21,7 @@ from ids.models.base import IDSBase
 
 from sklearn.ensemble import RandomForestClassifier
 
+
 class MLBasedIDS(IDSBase):
     """Scikit-learn classifier used as the ML baseline.
 
